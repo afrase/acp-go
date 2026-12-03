@@ -4,7 +4,7 @@ This module follows semantic versioning; see the README's Versioning
 section for what that covers. Each release names the release of ACP's
 schema it follows.
 
-## Unreleased
+## v0.6.0 (2026-12-03)
 
 ACP schema 1.31.0 (protocol version 1).
 
