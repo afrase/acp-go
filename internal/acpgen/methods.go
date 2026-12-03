@@ -157,7 +157,7 @@ func genUnimplemented(b *bytes.Buffer, sd side, mine []method) {
 		}
 	}
 	fmt.Fprintf(b, "// ExtMethod answers with \"Method not found\".\nfunc (Unimplemented%s) ExtMethod(_ context.Context, method string, _ json.RawMessage) (any, error) {\n\treturn nil, methodNotFound(method)\n}\n\n", sd.name)
-	fmt.Fprintf(b, "// ExtNotification ignores the notification.\nfunc (Unimplemented%s) ExtNotification(context.Context, string, json.RawMessage) error { return nil }\n\n", sd.name)
+	fmt.Fprintf(b, "// ExtNotification ignores the notification (a logger set with\n// [WithLogger] logs it at DEBUG as ignored).\nfunc (Unimplemented%s) ExtNotification(context.Context, string, json.RawMessage) error {\n\treturn errUnknownNotification\n}\n\n", sd.name)
 	fmt.Fprintf(b, "func (Unimplemented%s) mustEmbedUnimplemented%s() {}\n\n", sd.name, sd.name)
 }
 
@@ -182,7 +182,7 @@ func genDispatch(b *bytes.Buffer, sd side, mine []method) {
 			fmt.Fprintf(b, "\t\t\tcase %q:\n\t\t\t\tvar n %s\n\t\t\t\tif err := decodeParams(params, &n); err != nil {\n\t\t\t\t\treturn err\n\t\t\t\t}\n\t\t\t\treturn x.%s(ctx, &n)\n", m.wire, m.req, m.name)
 		}
 	}
-	b.WriteString("\t\t\t}\n\t\t\tif isExtension(method) {\n\t\t\t\treturn x.ExtNotification(ctx, method, params)\n\t\t\t}\n\t\t\treturn errUnknownNotification\n\t\t},\n\t}\n}\n\n")
+	b.WriteString("\t\t\t}\n\t\t\treturn x.ExtNotification(ctx, method, params)\n\t\t},\n\t}\n}\n\n")
 }
 
 // genCalls writes the other side's calls of sd's methods, on its
@@ -243,8 +243,12 @@ const (
 	extMethodDoc = "ExtMethod answers the %s's requests whose method starts with \"_\":\n" +
 		"methods outside ACP, which extensions add. Its result is encoded as\n" +
 		"the response.\n\nSee protocol docs: [Extensibility](/protocol/v1/extensibility)"
-	extNotificationDoc = "ExtNotification gets the %s's notifications whose method starts\n" +
-		"with \"_\": notifications outside ACP, which extensions add.\n\n" +
+	extNotificationDoc = "ExtNotification gets the %[1]s's notifications that no other method\n" +
+		"takes: those outside ACP, whose method starts with \"_\" (extensions\n" +
+		"add them), and any other this package doesn't know, such as one the\n" +
+		"%[1]s names without the \"_\" or one from a later release of ACP;\n" +
+		"method says which. Return the embedded Unimplemented type's for one\n" +
+		"left alone, so the connection's log says it was ignored.\n\n" +
 		"See protocol docs: [Extensibility](/protocol/v1/extensibility)"
 )
 

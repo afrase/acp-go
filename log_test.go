@@ -91,8 +91,9 @@ func TestTheAgentCallsTheClientsExtensions(t *testing.T) {
 
 type extClient struct {
 	testClient
-	mu    sync.Mutex
-	notes []string
+	mu     sync.Mutex
+	notes  []string
+	params []string
 }
 
 func (c *extClient) ExtMethod(_ context.Context, method string, params json.RawMessage) (any, error) {
@@ -103,9 +104,55 @@ func (c *extClient) ExtMethod(_ context.Context, method string, params json.RawM
 	return map[string]string{"opened": p["path"], "method": method}, nil
 }
 
-func (c *extClient) ExtNotification(_ context.Context, method string, _ json.RawMessage) error {
+func (c *extClient) ExtNotification(ctx context.Context, method string, params json.RawMessage) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.notes = append(c.notes, method)
+	if method == "vendor/left_alone" {
+		return c.testClient.ExtNotification(ctx, method, params)
+	}
+	if params != nil {
+		c.params = append(c.params, string(params))
+	}
 	return nil
+}
+
+// A notification this package doesn't know, not named with the "_" ACP
+// asks for (as some agents send their own), reaches ExtNotification with
+// its params; one a client leaves to UnimplementedClient is logged as
+// ignored, and one it takes as handled.
+func TestUnknownNotificationsReachExtNotification(t *testing.T) {
+	var buf lockedBuffer
+	log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	client := &extClient{}
+	agent := &testAgent{prompt: func(ctx context.Context, a *testAgent, _ *acp.PromptRequest) (*acp.PromptResponse, error) {
+		if err := a.client.Notify(ctx, "vendor/session/child_update", map[string]string{"sessionId": "child-1"}); err != nil {
+			t.Error(err)
+		}
+		if err := a.client.Notify(ctx, "vendor/left_alone", nil); err != nil {
+			t.Error(err)
+		}
+		return &acp.PromptResponse{StopReason: acp.StopReasonEndTurn}, nil
+	}}
+	conn, _ := connect(t, client, agent, acp.WithLogger(log))
+	if _, err := conn.Prompt(ctxFor(t), &acp.PromptRequest{SessionID: "s1"}); err != nil {
+		t.Fatal(err)
+	}
+	client.mu.Lock()
+	defer client.mu.Unlock()
+	if strings.Join(client.notes, ",") != "vendor/session/child_update,vendor/left_alone" {
+		t.Errorf("notifications %v", client.notes)
+	}
+	if strings.Join(client.params, ",") != `{"sessionId":"child-1"}` {
+		t.Errorf("params %v", client.params)
+	}
+	got := buf.String()
+	for _, want := range []string{
+		`msg="acp: notification handled" rpc=vendor/session/child_update`,
+		`msg="acp: notification ignored" rpc=vendor/left_alone`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the log has no %s:\n%s", want, got)
+		}
+	}
 }

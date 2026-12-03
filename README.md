@@ -176,7 +176,9 @@ both. Its unstable parts can change in any minor release (see
   example, an update that sets the title to null clears the title.
 - **Form fields keep their order** (`ElicitationProperties`).
 - **Extensions.** Every type has `Meta` for its `_meta`. Incoming methods
-  that start with `_` go to `ExtMethod` and `ExtNotification`. Send your own
+  that start with `_` go to `ExtMethod` and `ExtNotification`, and so does
+  every other notification the package doesn't know (one an agent names
+  without the `_`, or one from a later ACP release). Send your own
   with `Call` and `Notify`. The
   [`steering`](https://pkg.go.dev/github.com/afrase/acp-go/steering) package
   is one extension: `_session/steering`, which claude-agent-acp, codex-acp

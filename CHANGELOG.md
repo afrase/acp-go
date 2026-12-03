@@ -4,6 +4,20 @@ This module follows semantic versioning; see the README's Versioning
 section for what that covers. Each release names the release of ACP's
 schema it follows.
 
+## Unreleased
+
+ACP schema 1.31.0 (protocol version 1).
+
+- `ExtNotification` gets every notification this package doesn't know,
+  not only those whose method starts with `_`: one an agent names without
+  the `_` (opencode's `opencode/session/child_update`), or one from a
+  later release of ACP. They were dropped before. A `Client` or `Agent`
+  that implements `ExtNotification` sees them now, and returns the
+  embedded `UnimplementedClient`'s or `UnimplementedAgent`'s for one it
+  leaves alone, so the log says it was ignored. A request this package
+  doesn't know is still answered "Method not found" unless its method
+  starts with `_`.
+
 ## v0.5.0 (2026-11-21)
 
 ACP schema 1.31.0 (protocol version 1). Additions only.

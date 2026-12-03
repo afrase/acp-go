@@ -158,8 +158,12 @@ type Agent interface {
 	//
 	// [Extensibility]: https://agentclientprotocol.com/protocol/v1/extensibility
 	ExtMethod(ctx context.Context, method string, params json.RawMessage) (any, error)
-	// ExtNotification gets the client's notifications whose method starts
-	// with "_": notifications outside ACP, which extensions add.
+	// ExtNotification gets the client's notifications that no other method
+	// takes: those outside ACP, whose method starts with "_" (extensions
+	// add them), and any other this package doesn't know, such as one the
+	// client names without the "_" or one from a later release of ACP;
+	// method says which. Return the embedded Unimplemented type's for one
+	// left alone, so the connection's log says it was ignored.
 	//
 	// See protocol docs: [Extensibility]
 	//
@@ -242,8 +246,11 @@ func (UnimplementedAgent) ExtMethod(_ context.Context, method string, _ json.Raw
 	return nil, methodNotFound(method)
 }
 
-// ExtNotification ignores the notification.
-func (UnimplementedAgent) ExtNotification(context.Context, string, json.RawMessage) error { return nil }
+// ExtNotification ignores the notification (a logger set with
+// [WithLogger] logs it at DEBUG as ignored).
+func (UnimplementedAgent) ExtNotification(context.Context, string, json.RawMessage) error {
+	return errUnknownNotification
+}
 
 func (UnimplementedAgent) mustEmbedUnimplementedAgent() {}
 
@@ -291,10 +298,7 @@ func agentHandler(x Agent) handler {
 				}
 				return x.Cancel(ctx, &n)
 			}
-			if isExtension(method) {
-				return x.ExtNotification(ctx, method, params)
-			}
-			return errUnknownNotification
+			return x.ExtNotification(ctx, method, params)
 		},
 	}
 }
@@ -502,8 +506,12 @@ type Client interface {
 	//
 	// [Extensibility]: https://agentclientprotocol.com/protocol/v1/extensibility
 	ExtMethod(ctx context.Context, method string, params json.RawMessage) (any, error)
-	// ExtNotification gets the agent's notifications whose method starts
-	// with "_": notifications outside ACP, which extensions add.
+	// ExtNotification gets the agent's notifications that no other method
+	// takes: those outside ACP, whose method starts with "_" (extensions
+	// add them), and any other this package doesn't know, such as one the
+	// agent names without the "_" or one from a later release of ACP;
+	// method says which. Return the embedded Unimplemented type's for one
+	// left alone, so the connection's log says it was ignored.
 	//
 	// See protocol docs: [Extensibility]
 	//
@@ -576,9 +584,10 @@ func (UnimplementedClient) ExtMethod(_ context.Context, method string, _ json.Ra
 	return nil, methodNotFound(method)
 }
 
-// ExtNotification ignores the notification.
+// ExtNotification ignores the notification (a logger set with
+// [WithLogger] logs it at DEBUG as ignored).
 func (UnimplementedClient) ExtNotification(context.Context, string, json.RawMessage) error {
-	return nil
+	return errUnknownNotification
 }
 
 func (UnimplementedClient) mustEmbedUnimplementedClient() {}
@@ -627,10 +636,7 @@ func clientHandler(x Client) handler {
 				}
 				return x.CompleteElicitation(ctx, &n)
 			}
-			if isExtension(method) {
-				return x.ExtNotification(ctx, method, params)
-			}
-			return errUnknownNotification
+			return x.ExtNotification(ctx, method, params)
 		},
 	}
 }

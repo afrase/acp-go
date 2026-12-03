@@ -177,7 +177,9 @@ func TestMethodsOutsideACP(t *testing.T) {
 	}
 	agent.mu.Lock()
 	defer agent.mu.Unlock()
-	if len(agent.notes) != 1 || agent.notes[0] != "_zed.dev/file_opened" {
+	// One not named as ACP asks reaches ExtNotification too: some agents
+	// send their own that way.
+	if strings.Join(agent.notes, ",") != "_zed.dev/file_opened,no/such/notification" {
 		t.Errorf("notifications %v", agent.notes)
 	}
 }

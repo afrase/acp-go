@@ -45,8 +45,8 @@ func (e *closedError) Unwrap() error        { return e.cause }
 // handler returns.
 var errInNotification = errors.New("acp: a call from a notification handler can't be answered until the handler returns; make it from another goroutine, with a context not derived from the handler's, and don't wait for it in the handler")
 
-// errUnknownNotification is what the dispatch returns for a notification
-// no method takes.
+// errUnknownNotification is what an Unimplemented type's ExtNotification
+// returns: the connection logs the notification as ignored.
 var errUnknownNotification = errors.New("acp: unknown notification")
 
 func methodNotFound(method string) error {

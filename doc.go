@@ -68,6 +68,10 @@
 // Every type has its _meta (Meta), and methods outside ACP (named with a
 // leading "_") go to ExtMethod and ExtNotification, and out through Call
 // and Notify. [github.com/afrase/acp-go/steering] is one such extension.
+// ExtNotification also gets every other notification this package doesn't
+// know: one a peer names without the "_", or one from a later release of
+// ACP. A request this package doesn't know is answered "Method not found"
+// unless its method starts with "_".
 package acp
 
 //go:generate go run ./internal/acpgen -schema schema/schema.json -meta schema/meta.json -pkg acp -out .
